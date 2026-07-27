@@ -1,4 +1,5 @@
 const CONFIG = window.ROOM_REVAMP_CONFIG || {};
+const SUPABASE_KEY = CONFIG.supabasePublishableKey || CONFIG.supabaseAnonKey || '';
 const LOCAL_KEY = 'roommuse:data:v1';
 const DB_NAME = 'roommuse-files';
 const DB_VERSION = 1;
@@ -89,7 +90,7 @@ async function getBlob(id) {
 
 class RoomStore {
   constructor() {
-    this.mode = CONFIG.supabaseUrl && CONFIG.supabaseAnonKey ? 'supabase' : 'local';
+    this.mode = CONFIG.supabaseUrl && SUPABASE_KEY ? 'supabase' : 'local';
     this.local = loadLocal();
     this.supabase = null;
     this.user = null;
@@ -98,7 +99,7 @@ class RoomStore {
   async init() {
     if (this.mode === 'supabase') {
       const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
-      this.supabase = createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey, {
+      this.supabase = createClient(CONFIG.supabaseUrl, SUPABASE_KEY, {
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
       });
       const { data } = await this.supabase.auth.getSession();

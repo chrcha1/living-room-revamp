@@ -1,5 +1,5 @@
 window.ROOM_REVAMP_CONFIG = {
   supabaseUrl: "https://YOUR_PROJECT.supabase.co",
-  supabaseAnonKey: "YOUR_SUPABASE_ANON_KEY",
-  appName: "RoomMuse"
+  supabasePublishableKey: "YOUR_SUPABASE_PUBLISHABLE_KEY",
+  appName: "Living Room Plan"
 };

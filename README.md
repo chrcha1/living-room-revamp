@@ -1,8 +1,6 @@
-# RoomMuse — Living Room Revamp HQ
+# Living Room Plan
 
-![RoomMuse dashboard](./docs/roommuse-dashboard.png)
-
-RoomMuse is a mobile-first, installable web app for planning a complete living-room redesign. It combines a shopping tracker, budget, delivery timeline, inspiration board, art-file library, proportional gallery-wall planner, task list, and a Seattle printing guide.
+Living Room Plan is a mobile-first, installable web app for planning a living-room redesign. It combines a shopping tracker, budget, delivery timeline, inspiration board, art-file library, proportional gallery-wall planner, task list, and a Seattle printing guide.
 
 It runs in two modes:
 
@@ -35,7 +33,7 @@ python3 -m http.server 4173
 
 Open `http://localhost:4173`.
 
-The app starts in local mode because `config.js` is blank. Add a few items and test the Wall Studio before configuring sync.
+The app starts in local mode because `config.js` is blank. This means no cloud database is connected yet. Records are stored in the current browser with `localStorage`, and uploaded files are stored in IndexedDB. Add a few items and test the Wall Studio before configuring sync.
 
 ## 2. Create the Supabase backend
 
@@ -44,20 +42,22 @@ The app starts in local mode because `config.js` is blank. Add a few items and t
 3. In **Authentication → URL Configuration**, add:
    - `http://localhost:4173`
    - your final GitHub Pages URL, such as `https://YOUR_USERNAME.github.io/living-room-revamp/`
-4. In **Project Settings → API**, copy the project URL and anonymous/public key.
+4. In the project’s **Connect** dialog, copy the project URL and publishable key.
 5. Edit `config.js`:
 
 ```js
 window.ROOM_REVAMP_CONFIG = {
   supabaseUrl: "https://YOUR_PROJECT.supabase.co",
-  supabaseAnonKey: "YOUR_ANON_KEY",
-  appName: "RoomMuse"
+  supabasePublishableKey: "YOUR_PUBLISHABLE_KEY",
+  appName: "Living Room Plan"
 };
 ```
 
-The anonymous key is intended for browser apps when Row Level Security is enabled. **Never put the service-role key in this repository.**
+The publishable key is intended for browser apps when Row Level Security is enabled. **Never put a secret or service-role key in this repository.** The code also accepts the older `supabaseAnonKey` setting for backward compatibility.
 
-After refreshing, RoomMuse will show a magic-link sign-in gate. Every signed-in user sees only their own database rows and private files.
+After refreshing, the app will show a magic-link sign-in gate. Every signed-in user sees only their own database rows and private files.
+
+Local browser data is not uploaded automatically when you turn on Supabase. Export a JSON backup first, then re-add existing records after you connect or add a one-time migration before switching modes.
 
 ## 3. Put it on GitHub
 
@@ -66,7 +66,7 @@ Using GitHub CLI:
 ```bash
 git init
 git add .
-git commit -S -m "feat: launch RoomMuse living room planner"
+git commit -S -m "feat: launch living room planner"
 git branch -M main
 gh repo create living-room-revamp --public --source=. --remote=origin --push
 ```
@@ -79,11 +79,11 @@ In the repository, open **Settings → Pages** and make sure the source is **Git
 https://YOUR_USERNAME.github.io/living-room-revamp/
 ```
 
-A public repository does **not** make your RoomMuse data public. The static interface is visible, but Supabase authentication, Row Level Security, and private Storage protect the actual project records and uploads.
+A public repository does **not** make your room data public. The static interface is visible, but Supabase authentication, Row Level Security, and private Storage protect the actual project records and uploads.
 
 ## 4. Add it to your phone
 
-Open the GitHub Pages URL in Safari or Chrome and use **Add to Home Screen**. RoomMuse includes a manifest, app icon, and service worker, so it behaves like a lightweight app.
+Open the GitHub Pages URL in Safari or Chrome and use **Add to Home Screen**. The app includes a manifest, app icon, and service worker, so it behaves like a lightweight app.
 
 ## Recommended room workflow
 
@@ -121,6 +121,6 @@ Open the GitHub Pages URL in Safari or Chrome and use **Add to Home Screen**. Ro
 ## Notes
 
 - PDF thumbnails are rendered client-side with PDF.js from a pinned CDN version.
-- Google Fonts and Supabase JS are loaded from CDNs; core local-mode records remain usable if those resources are unavailable after the app has been cached.
+- Supabase JS is loaded from a CDN when synced mode is configured; core local-mode records remain usable offline after the app has been cached.
 - Local uploaded files stay in the browser where they were added. Configure Supabase to make uploads available across devices.
 - The print guide contains direct shop links so you can request live quotes; printing prices and turnaround times can change.

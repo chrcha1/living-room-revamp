@@ -1,4 +1,4 @@
-const CACHE = 'roommuse-v3';
+const CACHE = 'living-room-plan-v5';
 const ASSETS = [
   './', './index.html', './styles.css', './manifest.webmanifest',
   './assets/icon.svg', './robots.txt', './js/app.js', './js/store.js', './js/wall-studio.js'

@@ -7,9 +7,9 @@ const toastEl = document.querySelector('#toast');
 
 const nav = [
   ['dashboard', 'Overview', '◫'],
-  ['shop', 'Things', '◒'],
-  ['deliveries', 'Arrivals', '⌁'],
-  ['inspiration', 'Inspo', '✦'],
+  ['shop', 'Shopping', '◒'],
+  ['deliveries', 'Deliveries', '⌁'],
+  ['inspiration', 'Inspiration', '✦'],
   ['wall', 'Wall Studio', '▣'],
   ['print', 'Print Guide', '⌘'],
   ['settings', 'Settings', '⚙']
@@ -89,9 +89,9 @@ function render() {
   const route = state.route;
   app.innerHTML = `
     <aside class="sidebar">
-      <a class="brand" href="#dashboard" aria-label="RoomMuse home">
+      <a class="brand" href="#dashboard" aria-label="Living Room Plan home">
         <span class="brand-mark">R</span>
-        <span><b>RoomMuse</b><small>living room revamp</small></span>
+        <span><b>Room Plan</b><small>living room</small></span>
       </a>
       <nav class="side-nav" aria-label="Main navigation">
         ${nav.map(([id, label, icon]) => `<a href="#${id}" class="nav-link ${route === id ? 'active' : ''}"><span>${icon}</span>${label}</a>`).join('')}
@@ -119,19 +119,19 @@ function render() {
 
 function topbar(route) {
   const meta = {
-    dashboard: ['Your room, orchestrated.', 'One calm place for every decision.'],
-    shop: ['Everything you might buy.', 'Compare ideas, track orders, and protect the budget.'],
-    deliveries: ['What is coming home.', 'See ordered, shipped, and delivered pieces in one timeline.'],
-    inspiration: ['The visual north star.', 'Collect rooms, color stories, details, and references.'],
-    wall: ['Build the wall before drilling.', 'Arrange art at real-world dimensions and test frame colors.'],
-    print: ['Seattle printing, decoded.', 'From fast poster tests to archival giclée.'],
-    settings: ['Make RoomMuse yours.', 'Sync, budget, backup, and project controls.']
-  }[route] || ['RoomMuse', 'Living room revamp'];
+    dashboard: ['Living room plan', 'Budget, tasks, purchases, and deliveries.'],
+    shop: ['Shopping list', 'Compare options and track what you order.'],
+    deliveries: ['Deliveries', 'Track ordered, shipped, and delivered items.'],
+    inspiration: ['Inspiration', 'Save useful room references and notes.'],
+    wall: ['Wall Studio', 'Arrange art using your wall measurements.'],
+    print: ['Print Guide', 'Plan test prints, final prints, and framing.'],
+    settings: ['Settings', 'Budget, data storage, and backups.']
+  }[route] || ['Living Room Plan', 'Living room project'];
   return `
     <header class="topbar">
       <div><h1>${meta[0]}</h1><p>${meta[1]}</p></div>
       <div class="top-actions">
-        ${route === 'shop' ? '<button class="button primary" data-add-item>+ Add thing</button>' : ''}
+        ${route === 'shop' ? '<button class="button primary" data-add-item>+ Add item</button>' : ''}
         ${route === 'inspiration' ? '<button class="button primary" data-add-inspiration>+ Add inspiration</button>' : ''}
         ${route === 'wall' ? '<button class="button primary" data-add-art>+ Add art file</button>' : ''}
       </div>
@@ -163,9 +163,9 @@ function dashboardPage() {
     <div class="hero-grid">
       <article class="hero-card main-hero">
         <div>
-          <span class="eyebrow">Creative direction</span>
-          <h2>Warm, quirky, collected—not “generic boho.”</h2>
-          <p>Layer music history, licensed Peruvian and Indigenous art, sculptural lighting, tactile textiles, and the plants you already own. The goal is a room that feels personal, intelligent, and alive.</p>
+          <span class="eyebrow">Room direction</span>
+          <h2>Warm, personal, and practical.</h2>
+          <p>Build the room around art, music, warm lighting, textured fabrics, dark wood, and the plants you already own. Include Peruvian and Indigenous art that you have permission to display. Choose pieces you genuinely like instead of following one trend.</p>
         </div>
         <div class="palette" aria-label="Suggested palette">
           ${['#2f2a24','#b65c48','#d49463','#7b8f70','#e7d8c7'].map(c => `<span style="--c:${c}" title="${c}"></span>`).join('')}
@@ -189,13 +189,13 @@ function dashboardPage() {
 
     <div class="two-column">
       <article class="panel">
-        <div class="panel-heading"><div><span class="eyebrow">Do next</span><h2>Project pulse</h2></div><button class="text-button" data-add-task>+ task</button></div>
+        <div class="panel-heading"><div><span class="eyebrow">Tasks</span><h2>Next steps</h2></div><button class="text-button" data-add-task>+ Add task</button></div>
         <div class="task-list">
           ${openTasks.length ? openTasks.map(taskRow).join('') : emptyMini('Everything is checked off. Add the next physical action.')}
         </div>
       </article>
       <article class="panel">
-        <div class="panel-heading"><div><span class="eyebrow">High priority</span><h2>Decisions that unlock the room</h2></div><a class="text-button" href="#shop">See all →</a></div>
+        <div class="panel-heading"><div><span class="eyebrow">High priority</span><h2>Priority purchases</h2></div><a class="text-button" href="#shop">See all →</a></div>
         <div class="priority-list">
           ${prioritiesNow.length ? prioritiesNow.map(item => `
             <button class="priority-row" data-edit-item="${item.id}">
@@ -208,7 +208,7 @@ function dashboardPage() {
     </div>
 
     <article class="panel arrivals-panel">
-      <div class="panel-heading"><div><span class="eyebrow">Arrival radar</span><h2>What is entering the space</h2></div><a class="text-button" href="#deliveries">Full timeline →</a></div>
+      <div class="panel-heading"><div><span class="eyebrow">Deliveries</span><h2>Upcoming deliveries</h2></div><a class="text-button" href="#deliveries">See all →</a></div>
       <div class="arrival-strip">
         ${arrivals.length ? arrivals.map(arrivalCard).join('') : emptyMini('Once you mark something Ordered or Shipped, its ETA appears here.')}
       </div>
@@ -232,10 +232,10 @@ function shopPage() {
       <div class="toolbar-total"><small>Visible total</small><b>${money(totals.all)}</b></div>
     </div>
     <div class="shop-summary">
-      <span><b>${filtered.length}</b> things</span><span><b>${money(totals.committed)}</b> committed</span><span><b>${money(totals.spent)}</b> delivered</span>
+      <span><b>${filtered.length}</b> items</span><span><b>${money(totals.committed)}</b> committed</span><span><b>${money(totals.spent)}</b> delivered</span>
     </div>
     <div class="item-grid">
-      ${filtered.length ? filtered.map(itemCard).join('') : `<div class="empty-state wide"><div class="empty-icon">◒</div><h2>No matching things</h2><p>Change the filters or add the first piece in this category.</p><button class="button primary" data-add-item>Add a thing</button></div>`}
+      ${filtered.length ? filtered.map(itemCard).join('') : `<div class="empty-state wide"><div class="empty-icon">◒</div><h2>No matching items</h2><p>Change the filters or add the first item in this category.</p><button class="button primary" data-add-item>Add item</button></div>`}
     </div>
   `;
 }
@@ -256,12 +256,12 @@ function deliveriesPage() {
       </article>
       <aside class="delivery-side">
         <article class="panel delivery-tip">
-          <span class="eyebrow">Receiving ritual</span>
-          <h2>Do not let boxes become décor.</h2>
-          <p>When an item arrives: inspect it, photograph damage, update the final cost, recycle packaging, and place it in its intended zone the same day.</p>
+          <span class="eyebrow">Checklist</span>
+          <h2>When an item arrives</h2>
+          <p>Inspect it, photograph any damage, update the final cost, recycle the packaging, and move it to the correct part of the room.</p>
         </article>
         <article class="panel">
-          <div class="panel-heading"><div><span class="eyebrow">Recently landed</span><h2>Delivered</h2></div></div>
+          <div class="panel-heading"><div><span class="eyebrow">Completed</span><h2>Delivered</h2></div></div>
           ${delivered.length ? delivered.map(deliveryCompact).join('') : emptyMini('Delivered pieces will collect here.')}
         </article>
       </aside>
@@ -273,9 +273,9 @@ function inspirationPage() {
   return `
     <div class="direction-board">
       <div class="direction-copy">
-        <span class="eyebrow">Room manifesto</span>
-        <h2>Collected over time—even when planned all at once.</h2>
-        <p>Use visual tension: one sculptural lamp, one funny or unexpected object, mixed frame finishes, rich warm pools of light, and art that actually says something about you.</p>
+        <span class="eyebrow">Design notes</span>
+        <h2>What to look for</h2>
+        <p>Save examples of warm low lighting, mixed frame finishes, useful plant placement, and art you connect with. Add a note explaining exactly what works in each reference.</p>
       </div>
       <div class="direction-tags"><span>Peruvian / Indigenous artists</span><span>music ephemera</span><span>amber light</span><span>dark wood</span><span>rust + olive</span><span>lush plants</span></div>
       <div class="material-swatch textile"></div><div class="material-swatch wood"></div><div class="material-swatch glow"></div>
@@ -284,7 +284,7 @@ function inspirationPage() {
       <button class="inspo-add-card" data-add-inspiration><span>＋</span><b>Add a reference</b><small>Upload a room photo or paste an image link</small></button>
       ${state.inspiration.map(inspirationCard).join('')}
     </div>
-    ${state.inspiration.length === 0 ? `<div class="inspo-help panel"><b>Make this board useful, not infinite.</b><p>For every image, note the exact thing you are stealing: lighting height, frame spacing, palette, pillow mix, plant placement, or overall density.</p></div>` : ''}
+    ${state.inspiration.length === 0 ? `<div class="inspo-help panel"><b>Keep references specific.</b><p>For every image, note what you want to copy: lighting height, frame spacing, colors, pillow mix, plant placement, or room density.</p></div>` : ''}
   `;
 }
 
@@ -361,8 +361,8 @@ function printPage() {
   ];
   return `
     <div class="print-intro panel">
-      <div><span class="eyebrow">Recommended workflow</span><h2>Test cheap. Finalize selectively.</h2></div>
-      <ol class="print-steps"><li><b>Proof</b><span>Print letter-size color tests at home/work or a quick shop.</span></li><li><b>Scale test</b><span>Print the final dimensions inexpensively and tape them up.</span></li><li><b>Final print</b><span>Use archival giclée only for the pieces that deserve it.</span></li><li><b>Frame</b><span>Standardize outer frame sizes; vary art and mat openings.</span></li></ol>
+      <div><span class="eyebrow">Recommended process</span><h2>Print in stages</h2></div>
+      <ol class="print-steps"><li><b>Proof</b><span>Print letter-size color tests at home, work, or a quick shop.</span></li><li><b>Scale test</b><span>Print the final dimensions inexpensively and tape them up.</span></li><li><b>Final print</b><span>Use archival printing for artwork you plan to keep long term.</span></li><li><b>Frame</b><span>Keep outer frame sizes consistent; vary the art and mat openings.</span></li></ol>
     </div>
     <div class="shop-guide-grid">
       ${shops.map(shop => `
@@ -400,14 +400,14 @@ function settingsPage() {
         </form>
       </article>
       <article class="panel settings-card">
-        <span class="eyebrow">Sync</span><h2>${store.mode === 'supabase' ? 'Supabase is connected' : 'Connect every device'}</h2>
+        <span class="eyebrow">Data storage</span><h2>${store.mode === 'supabase' ? 'Supabase database connected' : 'Stored on this browser'}</h2>
         ${store.mode === 'supabase' ? `
           <p>${store.user ? `Signed in as <b>${esc(store.user.email)}</b>. Your purchases, files, wall layouts, and board sync through Supabase.` : 'Sign in with a magic link to load your private project.'}</p>
           ${store.user ? '<button class="button ghost" data-sign-out>Sign out</button>' : '<button class="button primary" data-open-signin>Sign in</button>'}
         ` : `
-          <p>RoomMuse is currently private to this browser. It is fully usable offline. Add your Supabase URL and anonymous key to <code>config.js</code> to enable authentication, database sync, and file storage.</p>
-          <div class="code-snippet">supabaseUrl: "https://…supabase.co"<br>supabaseAnonKey: "eyJ…"</div>
-          <p class="small-note">Never place a Supabase service-role key in this site. The anonymous key is designed for browser use when Row Level Security is enabled.</p>
+          <p>No cloud database is connected. Records are saved in this browser with <code>localStorage</code>, and uploaded files are saved in <code>IndexedDB</code>. Add your Supabase URL and publishable key to <code>config.js</code> to sync across devices.</p>
+          <div class="code-snippet">supabaseUrl: "https://…supabase.co"<br>supabasePublishableKey: "sb_publishable_…"</div>
+          <p class="small-note">Never place a Supabase secret or service-role key in this site. Use the browser-safe publishable key with Row Level Security enabled.</p>
         `}
       </article>
       <article class="panel settings-card">
@@ -426,15 +426,15 @@ function settingsPage() {
 }
 
 function authView() {
-  return `<div class="auth-gate panel"><div class="auth-art"><span></span><span></span><span></span></div><span class="eyebrow">Private room project</span><h2>Sign in to open RoomMuse.</h2><p>Your Supabase project is configured. A magic link keeps the dashboard private while making it available on every device.</p><button class="button primary" data-open-signin>Send me a sign-in link</button></div>`;
+  return `<div class="auth-gate panel"><span class="eyebrow">Private project</span><h2>Sign in to open your room plan.</h2><p>Supabase is configured. Use a magic link to keep the project private and available on your devices.</p><button class="button primary" data-open-signin>Send sign-in link</button></div>`;
 }
 
 function loadingView() {
-  return `<div class="loading-view"><div class="spinner"></div><h2>Setting the room…</h2></div>`;
+  return `<div class="loading-view"><div class="spinner"></div><h2>Loading room plan…</h2></div>`;
 }
 
 function errorView() {
-  return `<div class="empty-state"><div class="empty-icon">!</div><h2>RoomMuse hit a snag</h2><p>${esc(state.error)}</p><button class="button" data-retry>Try again</button></div>`;
+  return `<div class="empty-state"><div class="empty-icon">!</div><h2>Could not load the room plan</h2><p>${esc(state.error)}</p><button class="button" data-retry>Try again</button></div>`;
 }
 
 function bindPageEvents() {
@@ -501,7 +501,7 @@ function initWallStudio() {
 function openItemModal(item = {}) {
   openModal(`
     <form class="modal-form" data-item-form>
-      ${modalHeader(item.id ? 'Edit thing' : 'Add something to the room', 'Track the decision, not just the receipt.')}
+      ${modalHeader(item.id ? 'Edit item' : 'Add item', 'Save the product details, cost, and order status.')}
       <input type="hidden" name="id" value="${item.id || ''}">
       <input type="hidden" name="existing_file_path" value="${item.file_path || ''}">
       <input type="hidden" name="existing_file_type" value="${item.file_type || ''}">
@@ -723,7 +723,7 @@ async function exportData() {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `roommuse-backup-${new Date().toISOString().slice(0,10)}.json`;
+  a.download = `living-room-plan-backup-${new Date().toISOString().slice(0,10)}.json`;
   a.click(); URL.revokeObjectURL(a.href); toast('Backup downloaded');
 }
 
@@ -742,7 +742,7 @@ function openModal(content) {
 }
 
 function modalHeader(title, subtitle) {
-  return `<div class="modal-heading span-2"><div><span class="eyebrow">RoomMuse</span><h2>${title}</h2><p>${subtitle}</p></div><button type="button" class="icon-button" data-close-modal>×</button></div>`;
+  return `<div class="modal-heading span-2"><div><span class="eyebrow">Room plan</span><h2>${title}</h2><p>${subtitle}</p></div><button type="button" class="icon-button" data-close-modal>×</button></div>`;
 }
 function modalFooter(left = '', submit = 'Save') {
   return `<div class="modal-actions span-2">${left}<span class="action-spacer"></span><button type="button" class="button ghost" data-close-modal>Cancel</button><button type="submit" class="button primary">${submit}</button></div>`;

@@ -1,12 +1,12 @@
 {
-  "name": "RoomMuse — Living Room Revamp",
-  "short_name": "RoomMuse",
+  "name": "Living Room Plan",
+  "short_name": "Room Plan",
   "description": "Plan purchases, deliveries, inspiration, prints, and gallery-wall layouts.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f4eee5",
-  "theme_color": "#2f2a24",
+  "background_color": "#f5f3f0",
+  "theme_color": "#292724",
   "icons": [
     {
       "src": "./assets/icon.svg",
