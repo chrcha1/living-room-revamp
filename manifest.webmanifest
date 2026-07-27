@@ -1,0 +1,18 @@
+{
+  "name": "RoomMuse — Living Room Revamp",
+  "short_name": "RoomMuse",
+  "description": "Plan purchases, deliveries, inspiration, prints, and gallery-wall layouts.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4eee5",
+  "theme_color": "#2f2a24",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
