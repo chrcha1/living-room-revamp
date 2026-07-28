@@ -224,7 +224,22 @@ function shopPage() {
       && (!q || [item.title, item.vendor, item.notes, item.room_zone].join(' ').toLowerCase().includes(q));
   });
   const totals = calculateTotals(filtered);
+  const analysis = currentSettings().shopping_analysis;
   return `
+    <section class="link-import panel">
+      <div class="link-import-copy">
+        <span class="eyebrow">Quick add</span>
+        <h2>Paste product links</h2>
+        <p>Add one link per line. The app adds them together and, when AI is configured, fills in product details and suggests what may still be missing.</p>
+      </div>
+      <label class="link-input">
+        <span>Product links</span>
+        <textarea data-product-links rows="4" placeholder="https://www.amazon.com/dp/...&#10;https://www.etsy.com/listing/..."></textarea>
+      </label>
+      <button class="button primary" data-import-links>Add links + analyze</button>
+      <small>${store.mode === 'supabase' ? 'AI lookup is available.' : 'Links work now. Connect Supabase and OpenAI to enable automatic lookup and recommendations.'}</small>
+    </section>
+    ${analysis ? shoppingAnalysisPanel(analysis) : ''}
     <div class="toolbar panel">
       <label class="search-field"><span>⌕</span><input data-shop-search placeholder="Search lamps, frames, vendors…" value="${escAttr(state.filters.query)}"></label>
       <select data-filter-category><option>All</option>${categories.map(c => `<option ${state.filters.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
@@ -240,9 +255,36 @@ function shopPage() {
   `;
 }
 
+function shoppingAnalysisPanel(analysis) {
+  const recommendations = Array.isArray(analysis.recommendations) ? analysis.recommendations : [];
+  return `
+    <section class="shopping-analysis panel">
+      <div class="panel-heading">
+        <div><span class="eyebrow">Room check</span><h2>What to consider next</h2></div>
+        <button class="text-button" data-clear-analysis>Clear</button>
+      </div>
+      <p class="analysis-summary">${esc(analysis.summary || '')}</p>
+      <div class="recommendation-grid">
+        ${recommendations.map((recommendation, index) => `
+          <article class="recommendation-card">
+            <span class="status-pill">${esc(recommendation.category || 'Other')}</span>
+            <h3>${esc(recommendation.title || 'Suggested item')}</h3>
+            <p>${esc(recommendation.reason || '')}</p>
+            <div class="recommendation-actions">
+              <button class="text-button" data-add-suggestion="${index}">Add to list</button>
+              ${recommendation.search_query ? `<a class="text-button" href="https://www.amazon.com/s?k=${encodeURIComponent(recommendation.search_query)}" target="_blank" rel="noreferrer">Search ↗</a>` : ''}
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    </section>
+  `;
+}
+
 function deliveriesPage() {
   const active = state.items.filter(i => ['Ordered','Shipped'].includes(i.status)).sort(byEta);
   const delivered = state.items.filter(i => i.status === 'Delivered').sort((a,b) => (b.delivered_date || '').localeCompare(a.delivered_date || '')).slice(0, 10);
+  const purchased = [...active, ...delivered];
   const undated = active.filter(i => !i.eta_date);
   const dated = active.filter(i => i.eta_date);
   return `
@@ -255,14 +297,13 @@ function deliveriesPage() {
         ${undated.length ? `<div class="undated"><h3>Waiting on a date</h3>${undated.map(deliveryCompact).join('')}</div>` : ''}
       </article>
       <aside class="delivery-side">
-        <article class="panel delivery-tip">
+        <article class="panel delivery-check-panel">
           <span class="eyebrow">Checklist</span>
-          <h2>When an item arrives</h2>
-          <p>Inspect it, photograph any damage, update the final cost, recycle the packaging, and move it to the correct part of the room.</p>
-        </article>
-        <article class="panel">
-          <div class="panel-heading"><div><span class="eyebrow">Completed</span><h2>Delivered</h2></div></div>
-          ${delivered.length ? delivered.map(deliveryCompact).join('') : emptyMini('Delivered pieces will collect here.')}
+          <h2>Mark items delivered</h2>
+          <p>Check an item when it arrives. You can edit it from the timeline if you need to add an ETA or update the cost.</p>
+          <div class="delivery-checklist">
+            ${purchased.length ? purchased.map(deliveryChecklistRow).join('') : emptyMini('Ordered items will appear here.')}
+          </div>
         </article>
       </aside>
     </div>
@@ -411,6 +452,11 @@ function settingsPage() {
         `}
       </article>
       <article class="panel settings-card">
+        <span class="eyebrow">AI analysis</span><h2>${store.mode === 'supabase' ? 'Product analysis endpoint' : 'Requires Supabase'}</h2>
+        <p>The Shopping link importer uses a Supabase Edge Function to look up products and call OpenAI. Your OpenAI API key stays in Supabase secrets and is never sent to the browser.</p>
+        <p class="small-note">${store.mode === 'supabase' ? 'Deploy the included analyze-products function and set OPENAI_API_KEY in Supabase.' : 'Connect Supabase first, then deploy the included analyze-products function.'}</p>
+      </article>
+      <article class="panel settings-card">
         <span class="eyebrow">Backup</span><h2>Own your data</h2>
         <p>Export a JSON snapshot before major changes. Local-mode imports restore records; file blobs remain in this browser’s IndexedDB.</p>
         <div class="button-row"><button class="button" data-export>Export JSON</button>${store.mode === 'local' ? '<button class="button ghost" data-import>Import JSON</button>' : ''}</div>
@@ -455,9 +501,34 @@ function bindPageEvents() {
     await store.upsert('tasks', { ...task, done: el.checked });
     await refreshData();
   }));
+  document.querySelectorAll('[data-delivery-toggle]').forEach(el => el.addEventListener('change', async () => {
+    const item = state.items.find(current => current.id === el.dataset.deliveryToggle);
+    if (!item) return;
+    await store.upsert('items', {
+      ...item,
+      status: el.checked ? 'Delivered' : 'Ordered',
+      delivered_date: el.checked ? todayDate() : null
+    });
+    await refreshData();
+    toast(el.checked ? 'Marked delivered' : 'Moved back to ordered');
+  }));
   document.querySelector('[data-shop-search]')?.addEventListener('input', e => { state.filters.query = e.target.value; render(); focusSearchAtEnd(); });
   document.querySelector('[data-filter-category]')?.addEventListener('change', e => { state.filters.category = e.target.value; render(); });
   document.querySelector('[data-filter-status]')?.addEventListener('change', e => { state.filters.status = e.target.value; render(); });
+  document.querySelector('[data-import-links]')?.addEventListener('click', importProductLinks);
+  document.querySelector('[data-clear-analysis]')?.addEventListener('click', clearShoppingAnalysis);
+  document.querySelectorAll('[data-add-suggestion]').forEach(button => button.addEventListener('click', () => {
+    const recommendation = currentSettings().shopping_analysis?.recommendations?.[Number(button.dataset.addSuggestion)];
+    if (!recommendation) return;
+    openItemModal({
+      title: recommendation.title,
+      category: categories.includes(recommendation.category) ? recommendation.category : 'Other',
+      priority: recommendation.priority || 'Medium',
+      notes: recommendation.reason || '',
+      status: 'Idea',
+      quantity: 1
+    });
+  }));
   document.querySelector('[data-route-settings]')?.addEventListener('click', () => location.hash = '#settings');
   document.querySelectorAll('[data-open-signin]').forEach(el => el.addEventListener('click', openSignInModal));
   document.querySelector('[data-sign-out]')?.addEventListener('click', async () => { await store.signOut(); toast('Signed out'); });
@@ -661,6 +732,155 @@ function openPlaceArtModal() {
   }));
 }
 
+async function importProductLinks() {
+  const input = document.querySelector('[data-product-links]');
+  const button = document.querySelector('[data-import-links]');
+  const urls = parseProductLinks(input?.value || '');
+  if (!urls.length) {
+    toast('Paste at least one valid product link', true);
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = store.mode === 'supabase' ? 'Looking up products…' : 'Adding links…';
+  let result = null;
+  let analysisError = null;
+
+  if (store.mode === 'supabase') {
+    try {
+      result = await store.analyzeProducts(urls, state.items);
+    } catch (error) {
+      analysisError = error;
+      console.error(error);
+    }
+  }
+
+  const products = urls.map(url => {
+    const analyzed = result?.products?.find(product => sameProductUrl(url, product.url) || sameProductUrl(url, product.asin));
+    return analyzed ? { ...analyzed, analyzed: true } : { ...productFromUrl(url), analyzed: false };
+  });
+  for (const product of products) {
+    const sourceUrl = product.url || urls.find(url => sameProductUrl(url, product.asin)) || '';
+    const existing = state.items.find(item => sameProductUrl(item.url, sourceUrl) || sameProductUrl(item.url, product.asin));
+    const category = categories.includes(product.category) ? product.category : (existing?.category || 'Other');
+    const record = {
+      ...existing,
+      title: product.analyzed
+        ? (product.title || existing?.title || productFromUrl(sourceUrl).title)
+        : (existing?.title || product.title),
+      category,
+      vendor: product.vendor || existing?.vendor || vendorFromUrl(sourceUrl),
+      url: canonicalProductUrl(sourceUrl),
+      image_url: product.image_url || existing?.image_url || '',
+      status: existing?.status || 'Idea',
+      priority: existing?.priority || 'Medium',
+      quantity: existing?.quantity || 1,
+      unit_price: Number(product.analyzed ? (product.price || existing?.unit_price || 0) : (existing?.unit_price || 0)),
+      tax: Number(existing?.tax || 0),
+      shipping: Number(existing?.shipping || 0),
+      room_zone: existing?.room_zone || '',
+      dimensions: product.dimensions || existing?.dimensions || '',
+      notes: product.analyzed
+        ? (product.notes || existing?.notes || 'Imported from a product link.')
+        : (existing?.notes || product.notes)
+    };
+    if (!record.id) delete record.id;
+    await store.upsert('items', record);
+  }
+
+  if (result?.analysis) await saveShoppingAnalysis(result.analysis);
+  input.value = '';
+  await refreshData();
+
+  if (analysisError) toast(`Links added, but AI analysis failed: ${analysisError.message}`, true);
+  else if (store.mode === 'local') toast(`${urls.length} links added. Connect AI in Settings for automatic analysis.`);
+  else toast(`${urls.length} links added and analyzed`);
+}
+
+async function clearShoppingAnalysis() {
+  await saveShoppingAnalysis(null);
+  await refreshData();
+  toast('Analysis cleared');
+}
+
+async function saveShoppingAnalysis(analysis) {
+  const existing = currentSettings();
+  const id = existing?.id || (store.mode === 'local' ? 'settings' : crypto.randomUUID());
+  await store.upsert('settings', {
+    ...existing,
+    id,
+    shopping_analysis: analysis,
+    shopping_analysis_updated_at: analysis ? new Date().toISOString() : null
+  });
+}
+
+function parseProductLinks(value) {
+  const candidates = String(value).split(/\s+/).map(part => part.trim()).filter(Boolean);
+  return [...new Set(candidates.map(canonicalProductUrl).filter(Boolean))].slice(0, 12);
+}
+
+function canonicalProductUrl(value) {
+  if (!value) return '';
+  try {
+    const url = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`);
+    if (!['http:', 'https:'].includes(url.protocol)) return '';
+    const asin = extractAsin(url.toString());
+    if (asin && /(^|\.)amazon\./i.test(url.hostname)) return `https://www.amazon.com/dp/${asin}`;
+    const temuGoodsId = extractTemuGoodsId(url.toString());
+    if (temuGoodsId && /(^|\.)temu\./i.test(url.hostname)) return `https://www.temu.com/goods.html?goods_id=${temuGoodsId}`;
+    url.hash = '';
+    ['ref', 'tag', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].forEach(key => url.searchParams.delete(key));
+    return url.toString();
+  } catch {
+    return '';
+  }
+}
+
+function extractAsin(value) {
+  return String(value || '').match(/(?:\/dp\/|\/gp\/(?:aw\/d|product)\/|[?&]asin=)([A-Z0-9]{10})/i)?.[1]?.toUpperCase() || '';
+}
+
+function extractTemuGoodsId(value) {
+  return String(value || '').match(/(?:[?&]goods_id=|\/[^/?#]*-g-)(\d+)/i)?.[1] || '';
+}
+
+function sameProductUrl(left, right) {
+  if (!left || !right) return false;
+  const leftAsin = extractAsin(left);
+  const rightAsin = extractAsin(right);
+  if (leftAsin && rightAsin) return leftAsin === rightAsin;
+  if (leftAsin && String(right).toUpperCase() === leftAsin) return true;
+  if (rightAsin && String(left).toUpperCase() === rightAsin) return true;
+  return canonicalProductUrl(left) === canonicalProductUrl(right);
+}
+
+function productFromUrl(url) {
+  const asin = extractAsin(url);
+  const temuGoodsId = extractTemuGoodsId(url);
+  return {
+    url: canonicalProductUrl(url),
+    asin,
+    title: asin ? `Amazon item ${asin}` : (temuGoodsId ? `Temu item ${temuGoodsId}` : `Product from ${vendorFromUrl(url)}`),
+    vendor: vendorFromUrl(url),
+    category: 'Other',
+    price: 0,
+    image_url: '',
+    dimensions: '',
+    notes: 'Imported from a product link. Run AI analysis to fill in the product details.'
+  };
+}
+
+function vendorFromUrl(value) {
+  try {
+    const host = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`).hostname.replace(/^www\./, '');
+    if (/amazon\./i.test(host)) return 'Amazon';
+    if (/etsy\./i.test(host)) return 'Etsy';
+    return host.split('.')[0].replace(/(^|\s)\S/g, char => char.toUpperCase());
+  } catch {
+    return 'Online';
+  }
+}
+
 async function submitItem(event) {
   event.preventDefault();
   const fd = new FormData(event.currentTarget);
@@ -673,7 +893,7 @@ async function submitItem(event) {
   if (file?.size) Object.assign(data, await store.saveFile(file, 'items'));
   if (!data.id) delete data.id;
   await store.upsert('items', data);
-  modal.close(); await refreshData(); toast('Thing saved');
+  modal.close(); await refreshData(); toast('Item saved');
 }
 
 async function submitInspiration(event) {
@@ -788,6 +1008,11 @@ function timelineRow(item, index) {
 function deliveryCompact(item) {
   return `<button class="delivery-compact" data-edit-item="${item.id}"><span class="category-orb ${slug(item.category)}">${item.category?.[0] || '?'}</span><span><b>${esc(item.title)}</b><small>${item.eta_date ? friendlyDate(item.eta_date) : esc(item.status)}</small></span><span>→</span></button>`;
 }
+function deliveryChecklistRow(item) {
+  const isDelivered = item.status === 'Delivered';
+  const detail = isDelivered && item.delivered_date ? `Delivered ${friendlyDate(item.delivered_date)}` : item.status;
+  return `<label class="delivery-check-row"><input type="checkbox" data-delivery-toggle="${item.id}" ${isDelivered ? 'checked' : ''}><span class="custom-check"></span><span><b>${esc(item.title)}</b><small>${esc(detail)}</small></span></label>`;
+}
 
 function metric(label, value, note, icon) {
   return `<article class="metric-card panel"><div class="metric-icon">${icon}</div><span>${label}</span><b>${value}</b><small>${note}</small></article>`;
@@ -796,6 +1021,10 @@ function emptyMini(text) { return `<div class="empty-mini">${text}</div>`; }
 function categoryIcon(category) { return ({Art:'▣',Frames:'□',Lighting:'☼',Textiles:'≈',Plants:'⌇',Furniture:'▰',Hardware:'⌘',Printing:'P',Other:'✦'})[category] || '✦'; }
 function option(value, selected) { return `<option ${value === selected ? 'selected' : ''}>${value}</option>`; }
 function currentSettings() { return state.settings[0] || { id: 'settings', budget: 1800, wall_width: 144, wall_height: 96, wall_color: '#e7d8c7' }; }
+function todayDate() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
 function currentWall() {
   if (state.wall_layouts.length) {
     let wall = state.wall_layouts.find(w => w.id === state.activeWallId) || state.wall_layouts[0];

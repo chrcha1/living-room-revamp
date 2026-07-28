@@ -13,6 +13,7 @@ The frontend is static and deploys directly from GitHub Pages. There is no serve
 
 - Dashboard with total budget, committed spend, delivered spend, open decisions, tasks, and arrivals
 - Purchase tracker for art, frames, lamps, textiles, plants, furniture, hardware, and printing
+- Batch product-link import with AI-assisted product lookup and room-gap recommendations
 - Product/vendor links, direct image links or uploaded screenshots, dimensions, room zone, priority, quantities, tax, shipping, order date, ETA, and delivery date
 - Delivery timeline for ordered and shipped pieces
 - Inspiration board with image upload, source links, concrete takeaways, and tags
@@ -59,7 +60,28 @@ After refreshing, the app will show a magic-link sign-in gate. Every signed-in u
 
 Local browser data is not uploaded automatically when you turn on Supabase. Export a JSON backup first, then re-add existing records after you connect or add a one-time migration before switching modes.
 
-## 3. Put it on GitHub
+## 3. Enable product AI
+
+The Shopping page can always add pasted links. Automatic product details and room recommendations use the authenticated `analyze-products` Supabase Edge Function so the OpenAI key never appears in browser code.
+
+Install the Supabase CLI, then link and deploy:
+
+```bash
+supabase login
+supabase link --project-ref YOUR_PROJECT_REF
+supabase secrets set OPENAI_API_KEY=YOUR_OPENAI_API_KEY
+supabase functions deploy analyze-products
+```
+
+The function uses `gpt-5.6-luna` by default for a lower-cost lookup. To choose another supported model:
+
+```bash
+supabase secrets set OPENAI_MODEL=gpt-5.6-luna
+```
+
+If the database already existed before this feature was added, run [`supabase/schema.sql`](./supabase/schema.sql) again to add the saved-analysis columns.
+
+## 4. Put it on GitHub
 
 Using GitHub CLI:
 
@@ -81,7 +103,7 @@ https://YOUR_USERNAME.github.io/living-room-revamp/
 
 A public repository does **not** make your room data public. The static interface is visible, but Supabase authentication, Row Level Security, and private Storage protect the actual project records and uploads.
 
-## 4. Add it to your phone
+## 5. Add it to your phone
 
 Open the GitHub Pages URL in Safari or Chrome and use **Add to Home Screen**. The app includes a manifest, app icon, and service worker, so it behaves like a lightweight app.
 
@@ -113,7 +135,10 @@ Open the GitHub Pages URL in Safari or Chrome and use **Add to Home Screen**. Th
 │   ├── store.js
 │   └── wall-studio.js
 ├── supabase/
-│   └── schema.sql
+│   ├── schema.sql
+│   └── functions/
+│       └── analyze-products/
+│           └── index.ts
 └── .github/workflows/
     └── pages.yml
 ```

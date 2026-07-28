@@ -21,9 +21,14 @@ create table if not exists public.settings (
   wall_height numeric(8,2) not null default 96,
   wall_color text not null default '#e7d8c7',
   currency text not null default 'USD',
+  shopping_analysis jsonb,
+  shopping_analysis_updated_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.settings add column if not exists shopping_analysis jsonb;
+alter table public.settings add column if not exists shopping_analysis_updated_at timestamptz;
 
 create table if not exists public.items (
   id text primary key default gen_random_uuid()::text,

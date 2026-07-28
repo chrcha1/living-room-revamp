@@ -3,6 +3,46 @@ const SUPABASE_KEY = CONFIG.supabasePublishableKey || CONFIG.supabaseAnonKey || 
 const LOCAL_KEY = 'roommuse:data:v1';
 const DB_NAME = 'roommuse-files';
 const DB_VERSION = 1;
+const STARTER_PRODUCTS = [
+  {
+    asin: 'B0DPSBZ67M',
+    title: 'Amazon item B0DPSBZ67M',
+    category: 'Other',
+    url: 'https://www.amazon.com/dp/B0DPSBZ67M'
+  },
+  {
+    asin: 'B08ZM1VBT9',
+    title: 'Easeking LED sunset lamp',
+    category: 'Lighting',
+    url: 'https://www.amazon.com/dp/B08ZM1VBT9'
+  },
+  {
+    asin: 'B0FKYZX58Q',
+    title: 'Amazon item B0FKYZX58Q',
+    category: 'Other',
+    url: 'https://www.amazon.com/dp/B0FKYZX58Q'
+  },
+  {
+    asin: 'B08H1ZWYS1',
+    title: 'Amazon item B08H1ZWYS1',
+    category: 'Other',
+    url: 'https://www.amazon.com/dp/B08H1ZWYS1'
+  },
+  {
+    productId: '606488990975125',
+    title: 'Funny goose wall art poster',
+    category: 'Art',
+    vendor: 'Temu',
+    url: 'https://www.temu.com/goods.html?goods_id=606488990975125'
+  },
+  {
+    productId: '601101416023700',
+    title: 'Temu item 601101416023700',
+    category: 'Other',
+    vendor: 'Temu',
+    url: 'https://www.temu.com/goods.html?goods_id=601101416023700'
+  }
+];
 
 const seed = {
   settings: [{
@@ -30,7 +70,8 @@ const seed = {
       image_url: '', status: 'Idea', priority: 'High', quantity: 6, unit_price: 18,
       tax: 0, shipping: 0, eta_date: '', room_zone: 'Main wall', dimensions: 'Mixed sizes',
       notes: 'Print one test image first before committing to the full batch.', created_at: new Date().toISOString()
-    }
+    },
+    ...STARTER_PRODUCTS.map(starterProductRecord)
   ],
   inspiration: [],
   art_assets: [],
@@ -47,13 +88,60 @@ const seed = {
 
 function loadLocal() {
   const parsed = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null');
-  if (parsed) return parsed;
+  if (parsed) return migrateLocal(parsed);
   localStorage.setItem(LOCAL_KEY, JSON.stringify(seed));
   return structuredClone(seed);
 }
 
 function saveLocal(data) {
   localStorage.setItem(LOCAL_KEY, JSON.stringify(data));
+}
+
+function starterProductRecord(product) {
+  return {
+    id: crypto.randomUUID(),
+    title: product.title,
+    category: product.category,
+    vendor: product.vendor || 'Amazon',
+    url: product.url,
+    image_url: '',
+    status: 'Ordered',
+    priority: 'Medium',
+    quantity: 1,
+    unit_price: 0,
+    tax: 0,
+    shipping: 0,
+    eta_date: '',
+    room_zone: '',
+    dimensions: '',
+    notes: 'Imported from a product link. Run AI analysis to fill in the product details.',
+    created_at: new Date().toISOString()
+  };
+}
+
+function migrateLocal(data) {
+  data.items ||= [];
+  let changed = false;
+  for (const product of STARTER_PRODUCTS) {
+    const identifier = product.asin || product.productId;
+    const existing = data.items.find(item => String(item.url || '').includes(identifier));
+    if (!existing) {
+      data.items.push(starterProductRecord(product));
+      changed = true;
+      continue;
+    }
+    if (!existing.status || ['Idea', 'Shortlist'].includes(existing.status)) {
+      existing.status = 'Ordered';
+      changed = true;
+    }
+    if (/^(Amazon|Temu) item [A-Z0-9]+$/.test(existing.title) && product.title !== existing.title) {
+      existing.title = product.title;
+      existing.category = product.category;
+      changed = true;
+    }
+  }
+  if (changed) saveLocal(data);
+  return data;
 }
 
 function openFileDb() {
@@ -124,6 +212,24 @@ class RoomStore {
 
   async signOut() {
     if (this.supabase) await this.supabase.auth.signOut();
+  }
+
+  async analyzeProducts(urls, existingItems = []) {
+    if (this.mode !== 'supabase') throw new Error('Connect Supabase to run AI analysis.');
+    this.requireUser();
+    const context = existingItems.map(item => ({
+      title: item.title,
+      category: item.category,
+      status: item.status,
+      room_zone: item.room_zone,
+      notes: item.notes
+    }));
+    const { data, error } = await this.supabase.functions.invoke('analyze-products', {
+      body: { urls, existingItems: context }
+    });
+    if (error) throw error;
+    if (!data?.products || !data?.analysis) throw new Error('The AI analysis returned an incomplete result.');
+    return data;
   }
 
   requireUser() {
