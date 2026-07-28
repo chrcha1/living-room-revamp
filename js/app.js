@@ -155,6 +155,7 @@ function dashboardPage() {
   const budget = Number(currentSettings().budget || 0);
   const remaining = budget - totals.committed;
   const pct = budget ? Math.min(100, Math.round((totals.committed / budget) * 100)) : 0;
+  const missingPurchasePrices = state.items.filter(item => ['Ordered', 'Shipped', 'Delivered'].includes(item.status) && itemTotal(item) === 0);
   const arrivals = state.items.filter(i => ['Ordered', 'Shipped'].includes(i.status)).sort(byEta).slice(0, 4);
   const prioritiesNow = state.items.filter(i => i.priority === 'High' && !['Delivered','Skipped','Returned'].includes(i.status)).slice(0, 4);
   const openTasks = state.tasks.filter(t => !t.done).slice(0, 5);
@@ -176,6 +177,7 @@ function dashboardPage() {
         <div class="giant-number ${remaining < 0 ? 'negative' : ''}">${money(remaining)}</div>
         <div class="budget-track"><span style="width:${pct}%"></span></div>
         <div class="split-note"><span>${money(totals.committed)} committed</span><span>${money(budget)} plan</span></div>
+        ${missingPurchasePrices.length ? `<a class="budget-warning" href="#deliveries">${missingPurchasePrices.length} purchased ${missingPurchasePrices.length === 1 ? 'item needs' : 'items need'} a paid price →</a>` : ''}
         <button class="text-button" data-route-settings>Edit budget →</button>
       </article>
     </div>
@@ -512,6 +514,14 @@ function bindPageEvents() {
     await refreshData();
     toast(el.checked ? 'Marked delivered' : 'Moved back to ordered');
   }));
+  document.querySelectorAll('[data-purchase-price]').forEach(el => {
+    el.addEventListener('change', () => savePurchasePrice(el));
+    el.addEventListener('keydown', event => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      savePurchasePrice(el);
+    });
+  });
   document.querySelector('[data-shop-search]')?.addEventListener('input', e => { state.filters.query = e.target.value; render(); focusSearchAtEnd(); });
   document.querySelector('[data-filter-category]')?.addEventListener('change', e => { state.filters.category = e.target.value; render(); });
   document.querySelector('[data-filter-status]')?.addEventListener('change', e => { state.filters.status = e.target.value; render(); });
@@ -775,7 +785,7 @@ async function importProductLinks() {
       status: existing?.status || 'Idea',
       priority: existing?.priority || 'Medium',
       quantity: existing?.quantity || 1,
-      unit_price: Number(product.analyzed ? (product.price || existing?.unit_price || 0) : (existing?.unit_price || 0)),
+      unit_price: Number(existing?.unit_price || (product.analyzed ? product.price : 0) || 0),
       tax: Number(existing?.tax || 0),
       shipping: Number(existing?.shipping || 0),
       room_zone: existing?.room_zone || '',
@@ -801,6 +811,14 @@ async function clearShoppingAnalysis() {
   await saveShoppingAnalysis(null);
   await refreshData();
   toast('Analysis cleared');
+}
+
+async function savePurchasePrice(input) {
+  const item = state.items.find(current => current.id === input.dataset.purchasePrice);
+  if (!item) return;
+  await store.upsert('items', { ...item, unit_price: Number(input.value || 0) });
+  await refreshData();
+  toast('Paid price saved and budget updated');
 }
 
 async function saveShoppingAnalysis(analysis) {
@@ -1011,7 +1029,10 @@ function deliveryCompact(item) {
 function deliveryChecklistRow(item) {
   const isDelivered = item.status === 'Delivered';
   const detail = isDelivered && item.delivered_date ? `Delivered ${friendlyDate(item.delivered_date)}` : item.status;
-  return `<label class="delivery-check-row"><input type="checkbox" data-delivery-toggle="${item.id}" ${isDelivered ? 'checked' : ''}><span class="custom-check"></span><span><b>${esc(item.title)}</b><small>${esc(detail)}</small></span></label>`;
+  return `<div class="delivery-check-row">
+    <label class="delivery-check-main"><input type="checkbox" data-delivery-toggle="${item.id}" ${isDelivered ? 'checked' : ''}><span class="custom-check"></span><span><b>${esc(item.title)}</b><small>${esc(detail)}</small></span></label>
+    <label class="delivery-price"><span>Paid</span><span class="price-input"><b>$</b><input type="number" min="0" step="0.01" inputmode="decimal" data-purchase-price="${item.id}" value="${Number(item.unit_price || 0) || ''}" placeholder="0.00"></span></label>
+  </div>`;
 }
 
 function metric(label, value, note, icon) {

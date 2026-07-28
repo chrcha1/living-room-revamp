@@ -1,4 +1,4 @@
-const CACHE = 'living-room-plan-v9';
+const CACHE = 'living-room-plan-v11';
 const ASSETS = [
   './', './index.html', './styles.css', './manifest.webmanifest',
   './assets/icon.svg', './robots.txt', './js/app.js', './js/store.js', './js/wall-studio.js'
